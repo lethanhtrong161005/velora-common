@@ -58,19 +58,26 @@ Use the included Maven Wrapper (`.\mvnw.cmd` on Windows PowerShell, `./mvnw` on 
 
 Required token scopes: `write:packages`, `read:packages`. The repository is private, so consumers need package read permission.
 
-`%USERPROFILE%\.m2\settings.xml`:
+`%USERPROFILE%\.m2\settings.xml` (Maven 3.10+):
 
 ```xml
-<settings>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.3.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.3.0 https://maven.apache.org/xsd/settings-1.3.0.xsd">
   <servers>
     <server>
       <id>github</id>
       <username>YOUR_GITHUB_USERNAME</username>
       <password>${env.GITHUB_TOKEN}</password>
+      <repositoryOrigins>
+        <repositoryOrigin>https://maven.pkg.github.com</repositoryOrigin>
+      </repositoryOrigins>
     </server>
   </servers>
 </settings>
 ```
+
+> Note for Maven 3.10+: GitHub Packages returns HTTP 422 when Maven probes `/.meta/prefixes.txt`. `.mvn/maven.config` disables prefix auto-discovery (`-Daether.remoteRepositoryFilter.prefixes=false`); add the same file to consuming repositories using Maven 3.10+.
 
 Set the token — PowerShell: `$env:GITHUB_TOKEN = "ghp_..."`; Git Bash: `export GITHUB_TOKEN=ghp_...`. Never commit credentials.
 
