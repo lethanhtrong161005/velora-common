@@ -19,7 +19,7 @@ class VeloraWebMvcAutoConfigurationTest {
     void registersDefaults() {
         runner.run(ctx -> {
             assertThat(ctx).hasSingleBean(GlobalExceptionHandler.class);
-            assertThat(ctx).hasSingleBean(ResponseFactory.class);
+            assertThat(ctx).doesNotHaveBean(ResponseFactory.class);
             assertThat(ctx.getBean(TraceIdProvider.class)).isInstanceOf(MdcTraceIdProvider.class);
             assertThat(ctx.getBean(ViolationMapper.class)).isInstanceOf(DefaultViolationMapper.class);
         });

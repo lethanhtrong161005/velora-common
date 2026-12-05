@@ -6,7 +6,7 @@
 
     <groupId>com.velora</groupId>
     <artifactId>velora-common</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.2</version>
     <packaging>pom</packaging>
     <name>VELORA Common</name>
     <description>Shared Java libraries for the VELORA microservices platform.</description>

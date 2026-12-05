@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
 import java.util.Objects;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -20,12 +19,14 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * automatically.
  *
  * <p>Must be called on a thread bound to a servlet request; outside a request {@code path} is
- * {@code null} and omitted from JSON. Stateless and thread-safe.
+ * {@code null} and omitted from JSON. Trace ids are read from MDC. Stateless and thread-safe.
  */
-@RequiredArgsConstructor
 public final class ResponseFactory {
 
-    private final TraceIdProvider traceIdProvider;
+    private static final TraceIdProvider TRACE_ID_PROVIDER = new MdcTraceIdProvider();
+
+    private ResponseFactory() {
+    }
 
     /**
      * Builds a 200 OK response without a payload ({@code data} is omitted from JSON).
@@ -33,7 +34,7 @@ public final class ResponseFactory {
      * @param message the plain-text message
      * @return a 200 {@link ResponseEntity}
      */
-    public ResponseEntity<ApiResponse<Void>> ok(String message) {
+    public static ResponseEntity<ApiResponse<Void>> ok(String message) {
         return ok(message, null);
     }
 
@@ -45,7 +46,7 @@ public final class ResponseFactory {
      * @param <T>     the payload type
      * @return a 200 {@link ResponseEntity} whose body has the current request path and trace id
      */
-    public <T> ResponseEntity<ApiResponse<T>> ok(String message, T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> ok(String message, T data) {
         return ResponseEntity.ok(buildBody(message, data));
     }
 
@@ -55,7 +56,7 @@ public final class ResponseFactory {
      * @param message the plain-text message
      * @return a 201 {@link ResponseEntity}
      */
-    public ResponseEntity<ApiResponse<Void>> created(String message) {
+    public static ResponseEntity<ApiResponse<Void>> created(String message) {
         return created(message, null);
     }
 
@@ -67,7 +68,7 @@ public final class ResponseFactory {
      * @param <T>     the payload type
      * @return a 201 {@link ResponseEntity}
      */
-    public <T> ResponseEntity<ApiResponse<T>> created(String message, T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> created(String message, T data) {
         return ResponseEntity.status(HttpStatus.CREATED).body(buildBody(message, data));
     }
 
@@ -78,7 +79,7 @@ public final class ResponseFactory {
      * @param message  the plain-text message
      * @return a 201 {@link ResponseEntity} with the {@code Location} header set
      */
-    public ResponseEntity<ApiResponse<Void>> created(URI location, String message) {
+    public static ResponseEntity<ApiResponse<Void>> created(URI location, String message) {
         return created(location, message, null);
     }
 
@@ -91,7 +92,7 @@ public final class ResponseFactory {
      * @param <T>      the payload type
      * @return a 201 {@link ResponseEntity} with the {@code Location} header set
      */
-    public <T> ResponseEntity<ApiResponse<T>> created(URI location, String message, T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> created(URI location, String message, T data) {
         Objects.requireNonNull(location, "location must not be null");
         return ResponseEntity.created(location).body(buildBody(message, data));
     }
@@ -102,7 +103,7 @@ public final class ResponseFactory {
      * @param message the plain-text message
      * @return a 202 {@link ResponseEntity}
      */
-    public ResponseEntity<ApiResponse<Void>> accepted(String message) {
+    public static ResponseEntity<ApiResponse<Void>> accepted(String message) {
         return accepted(message, null);
     }
 
@@ -114,7 +115,7 @@ public final class ResponseFactory {
      * @param <T>     the payload type
      * @return a 202 {@link ResponseEntity}
      */
-    public <T> ResponseEntity<ApiResponse<T>> accepted(String message, T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> accepted(String message, T data) {
         return ResponseEntity.accepted().body(buildBody(message, data));
     }
 
@@ -123,7 +124,7 @@ public final class ResponseFactory {
      *
      * @return a 204 {@link ResponseEntity} with no body
      */
-    public ResponseEntity<Void> noContent() {
+    public static ResponseEntity<Void> noContent() {
         return ResponseEntity.noContent().build();
     }
 
@@ -135,7 +136,7 @@ public final class ResponseFactory {
      * @return a {@link ResponseEntity} with the given status
      * @throws IllegalArgumentException if {@code status} is {@code null} or an error status
      */
-    public ResponseEntity<ApiResponse<Void>> status(HttpStatusCode status, String message) {
+    public static ResponseEntity<ApiResponse<Void>> status(HttpStatusCode status, String message) {
         return status(status, message, null);
     }
 
@@ -149,7 +150,7 @@ public final class ResponseFactory {
      * @return a {@link ResponseEntity} with the given status
      * @throws IllegalArgumentException if {@code status} is {@code null} or an error status
      */
-    public <T> ResponseEntity<ApiResponse<T>> status(HttpStatusCode status, String message, T data) {
+    public static <T> ResponseEntity<ApiResponse<T>> status(HttpStatusCode status, String message, T data) {
         if (Objects.isNull(status) || status.isError()) {
             throw new IllegalArgumentException("status must be a non-null non-error HTTP status: " + status);
         }
@@ -165,9 +166,10 @@ public final class ResponseFactory {
      * @param <T>        the item type
      * @return a 200 {@link ResponseEntity} whose body has the current request path and trace id
      */
-    public <T> ResponseEntity<ApiResponse<List<T>>> page(String message, List<T> items, Pagination pagination) {
+    public static <T> ResponseEntity<ApiResponse<List<T>>> page(
+            String message, List<T> items, Pagination pagination) {
         return ResponseEntity.ok(
-                ApiResponse.page(message, items, pagination, currentPath(), traceIdProvider.getTraceId()));
+                ApiResponse.page(message, items, pagination, currentPath(), TRACE_ID_PROVIDER.getTraceId()));
     }
 
     /**
@@ -181,8 +183,8 @@ public final class ResponseFactory {
      * @param <T>        the item type
      * @return a 200 {@link ResponseEntity} with {@link OffsetPagination} metadata
      */
-    public <T> ResponseEntity<ApiResponse<List<T>>> page(String message, List<T> items,
-                                                         int page, int limit, long totalItems) {
+    public static <T> ResponseEntity<ApiResponse<List<T>>> page(
+            String message, List<T> items, int page, int limit, long totalItems) {
         return page(message, items, OffsetPagination.of(page, limit, totalItems));
     }
 
@@ -198,14 +200,14 @@ public final class ResponseFactory {
      * @param <T>            the item type
      * @return a 200 {@link ResponseEntity} with {@link CursorPagination} metadata
      */
-    public <T> ResponseEntity<ApiResponse<List<T>>> page(String message, List<T> items,
-                                                         int limit, String nextCursor,
-                                                         String previousCursor, boolean hasNext) {
+    public static <T> ResponseEntity<ApiResponse<List<T>>> page(
+            String message, List<T> items, int limit, String nextCursor,
+            String previousCursor, boolean hasNext) {
         return page(message, items, CursorPagination.of(limit, nextCursor, previousCursor, hasNext));
     }
 
-    private <T> ApiResponse<T> buildBody(String message, T data) {
-        return ApiResponse.ok(message, data, currentPath(), traceIdProvider.getTraceId());
+    private static <T> ApiResponse<T> buildBody(String message, T data) {
+        return ApiResponse.ok(message, data, currentPath(), TRACE_ID_PROVIDER.getTraceId());
     }
 
     static String currentPath() {

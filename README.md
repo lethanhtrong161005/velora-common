@@ -23,7 +23,7 @@ flowchart LR
 
 ### Spring MVC adapter
 
-Add `velora-common-web-mvc`; no handler code is needed in the service. Auto-configuration (servlet apps only) registers every bean with `@ConditionalOnMissingBean`; set `velora.web.exception-handler.enabled=false` to disable the handler. The handler has the lowest precedence, so a service's own `@RestControllerAdvice` wins.
+Add `velora-common-web-mvc`; no handler code is needed in the service. Auto-configuration (servlet apps only) registers default beans with `@ConditionalOnMissingBean`; set `velora.web.exception-handler.enabled=false` to disable the handler. The handler has the lowest precedence, so a service's own `@RestControllerAdvice` wins.
 
 | Exception | Status | `errors` |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Add `velora-common-web-mvc`; no handler code is needed in the service. Auto-conf
 | `NoResourceFoundException` | 404 | `Resource not found.` |
 | other `Exception` | 500 | `Internal server error.` (logged, never leaked) |
 
-`path` is the request URI without query; `traceId` is read from MDC key `traceId` and omitted when absent. Controllers return `ResponseEntity` instances via `ResponseFactory` (`ok`, `created`, `accepted`, `noContent`, `status`, and `page` with offset/cursor overloads). Spring Security filter errors and WebFlux are out of scope. The module is compiled against Spring Boot 3.5.16 (same as existing VELORA services), which is never imported into the exported BOM.
+`path` is the request URI without query; `traceId` is read from MDC key `traceId` and omitted when absent. Controllers return `ResponseEntity` instances via static `ResponseFactory` methods (`ok`, `created`, `accepted`, `noContent`, `status`, and `page` with offset/cursor overloads), for example `ResponseFactory.ok("Done.", data)`. Spring Security filter errors and WebFlux are out of scope. The module is compiled against Spring Boot 3.5.16 (same as existing VELORA services), which is never imported into the exported BOM.
 
 `web` and `validation` never depend on each other. The root POM (parent) holds build config; the BOM holds versions. Consumers do not inherit the parent.
 
@@ -110,7 +110,7 @@ Consumers also need a `<repository>` with id `github` and url `https://maven.pkg
 
 ## Versioning and release
 
-Semantic Versioning, one version for all modules, starting at `1.0.0`. The JSON contract is public API: removing/renaming a field or changing discriminator values is MAJOR; adding an optional field is MINOR. Release: update the version (`mvn versions:set`), run `mvn clean verify`, tag `vX.Y.Z`, run `mvn clean deploy`. No `LATEST`, `RELEASE` or ranges.
+Semantic Versioning, one version for all modules, starting at `1.0.0`. The current release version is `1.0.1`. The JSON contract is public API: removing/renaming a field or changing discriminator values is MAJOR; adding an optional field is MINOR. Release: increment the version (`mvn versions:set`), run `mvn clean verify`, tag `vX.Y.Z`, then run `mvn clean deploy`. GitHub Packages does not allow redeploying an already-published version; if deploy returns HTTP 409, increment the version and deploy again. No `LATEST`, `RELEASE` or ranges.
 
 ## HttpException
 

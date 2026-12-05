@@ -63,7 +63,6 @@ class GlobalExceptionHandlerTest {
     @RequiredArgsConstructor
     static class TestController {
         private final Validator validator;
-        private final ResponseFactory factory = new ResponseFactory(new MdcTraceIdProvider());
 
         @GetMapping("/http")
         String http() { throw new HttpException(401, "Invalid username or password."); }
@@ -84,30 +83,30 @@ class GlobalExceptionHandlerTest {
         String boom() { throw new IllegalStateException("secret internal detail"); }
 
         @GetMapping("/ok")
-        ResponseEntity<ApiResponse<String>> ok() { return factory.ok("Done.", "payload"); }
+        ResponseEntity<ApiResponse<String>> ok() { return ResponseFactory.ok("Done.", "payload"); }
 
         @GetMapping("/ok-empty")
-        ResponseEntity<ApiResponse<Void>> okEmpty() { return factory.ok("Done."); }
+        ResponseEntity<ApiResponse<Void>> okEmpty() { return ResponseFactory.ok("Done."); }
 
         @PostMapping("/created")
         ResponseEntity<ApiResponse<String>> created() {
-            return factory.created(URI.create("/items/1"), "Created.", "item-1");
+            return ResponseFactory.created(URI.create("/items/1"), "Created.", "item-1");
         }
 
         @PostMapping("/accepted")
-        ResponseEntity<ApiResponse<String>> accepted() { return factory.accepted("Queued.", "job-1"); }
+        ResponseEntity<ApiResponse<String>> accepted() { return ResponseFactory.accepted("Queued.", "job-1"); }
 
         @DeleteMapping("/no-content")
-        ResponseEntity<Void> noContent() { return factory.noContent(); }
+        ResponseEntity<Void> noContent() { return ResponseFactory.noContent(); }
 
         @GetMapping("/page")
         ResponseEntity<ApiResponse<List<String>>> page() {
-            return factory.page("Done.", List.of("a"), 1, 10, 1);
+            return ResponseFactory.page("Done.", List.of("a"), 1, 10, 1);
         }
 
         @GetMapping("/cursor")
         ResponseEntity<ApiResponse<List<String>>> cursor() {
-            return factory.page("Done.", List.of("a"), 10, "next-1", null, true);
+            return ResponseFactory.page("Done.", List.of("a"), 10, "next-1", null, true);
         }
     }
 
@@ -270,10 +269,9 @@ class GlobalExceptionHandlerTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(emptyBody).isEmpty();
 
-        ResponseFactory rf = new ResponseFactory(new MdcTraceIdProvider());
-        assertThat(rf.status(HttpStatus.PARTIAL_CONTENT, "Partial.", "x").getStatusCode())
+        assertThat(ResponseFactory.status(HttpStatus.PARTIAL_CONTENT, "Partial.", "x").getStatusCode())
                 .isEqualTo(HttpStatus.PARTIAL_CONTENT);
-        assertThatThrownBy(() -> rf.status(HttpStatus.BAD_REQUEST, "Bad."))
+        assertThatThrownBy(() -> ResponseFactory.status(HttpStatus.BAD_REQUEST, "Bad."))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

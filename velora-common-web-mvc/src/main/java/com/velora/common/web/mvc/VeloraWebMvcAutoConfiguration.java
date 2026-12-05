@@ -40,18 +40,6 @@ public class VeloraWebMvcAutoConfiguration {
     }
 
     /**
-     * Registers the response factory.
-     *
-     * @param traceIdProvider the trace id provider
-     * @return the factory
-     */
-    @Bean
-    @ConditionalOnMissingBean
-    public ResponseFactory responseFactory(TraceIdProvider traceIdProvider) {
-        return new ResponseFactory(traceIdProvider);
-    }
-
-    /**
      * Registers the global exception handler.
      *
      * @param traceIdProvider the trace id provider
