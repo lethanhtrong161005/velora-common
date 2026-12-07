@@ -48,7 +48,7 @@ jobs:
           ./mvnw -B -ntp spotless:check
 
   build:
-    name: Compile, test, Javadoc, dependency rules
+    name: Build and verify
     needs: validate-branch
     runs-on: ubuntu-latest
     steps:

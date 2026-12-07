@@ -79,7 +79,7 @@ Configure manually in GitHub under **Settings → Branches → Branch protection
 2. Enable **Require status checks to pass before merging** and select the deterministic CI jobs:
    - `Branch name and release version`
    - `Java formatting (Google Java Format)`
-   - `Compile, test, Javadoc, dependency rules`
+   - `Build and verify`
    - `Secret scan and dependency review`
    *(Keep `AI PR Code Review (advisory)` optional unless you explicitly want `CRITICAL` AI findings to block merge.)*
 3. Enable **Require conversation resolution before merging**.
@@ -94,6 +94,6 @@ Configure manually in GitHub under **Settings → Branches → Branch protection
 | --- | --- |
 | `Branch name and release version` | Rename the branch to `<type>/v<MAJOR.MINOR.PATCH>/<kebab-case>` or update all POM versions to match the branch version. |
 | `Java formatting (Google Java Format)` | Run `.\mvnw.cmd spotless:apply` (or `./mvnw spotless:apply`), review the diff, and commit. |
-| `Compile, test, Javadoc, dependency rules` | Fix compiler warnings (`-Xlint:all`), failing Surefire tests, Javadoc warnings (`doclint=all`), or duplicate/divergent dependencies reported by Maven Enforcer. |
+| `Build and verify` | Fix compiler warnings (`-Xlint:all`), failing Surefire tests, Javadoc warnings (`doclint=all`), or duplicate/divergent dependencies reported by Maven Enforcer. |
 | `Secret scan and dependency review` | Remove hardcoded credentials and rotate them immediately; replace or upgrade vulnerable dependencies introduced in the PR. |
 | `AI PR Code Review (advisory)` | Address any `CRITICAL` findings and review optional suggestions; respond to review comments before merge. |
