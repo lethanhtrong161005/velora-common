@@ -50,228 +50,271 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class GlobalExceptionHandlerTest {
 
-    @Getter
-    @Setter
-    public static class Dto {
-        @NotBlank(message = "Password is invalid.")
-        private String password;
-        @NotBlank(message = "Email is invalid.")
-        private String email;
+  @Getter
+  @Setter
+  public static class Dto {
+    @NotBlank(message = "Password is invalid.")
+    private String password;
+
+    @NotBlank(message = "Email is invalid.")
+    private String email;
+  }
+
+  @RestController
+  @RequiredArgsConstructor
+  static class TestController {
+    private final Validator validator;
+
+    @GetMapping("/http")
+    String http() {
+      throw new HttpException(401, "Invalid username or password.");
     }
 
-    @RestController
-    @RequiredArgsConstructor
-    static class TestController {
-        private final Validator validator;
-
-        @GetMapping("/http")
-        String http() { throw new HttpException(401, "Invalid username or password."); }
-
-        @PostMapping("/body")
-        String body(@Valid @RequestBody Dto dto) { return "ok"; }
-
-        @GetMapping("/constraint")
-        String constraint() { throw new ConstraintViolationException(validator.validate(new Dto())); }
-
-        @GetMapping("/param")
-        String param(@RequestParam int n) { return "ok"; }
-
-        @GetMapping("/missing")
-        String missing() throws Exception { throw new NoResourceFoundException(HttpMethod.GET, "x"); }
-
-        @GetMapping("/boom")
-        String boom() { throw new IllegalStateException("secret internal detail"); }
-
-        @GetMapping("/ok")
-        ResponseEntity<ApiResponse<String>> ok() { return ResponseFactory.ok("Done.", "payload"); }
-
-        @GetMapping("/ok-empty")
-        ResponseEntity<ApiResponse<Void>> okEmpty() { return ResponseFactory.ok("Done."); }
-
-        @PostMapping("/created")
-        ResponseEntity<ApiResponse<String>> created() {
-            return ResponseFactory.created(URI.create("/items/1"), "Created.", "item-1");
-        }
-
-        @PostMapping("/accepted")
-        ResponseEntity<ApiResponse<String>> accepted() { return ResponseFactory.accepted("Queued.", "job-1"); }
-
-        @DeleteMapping("/no-content")
-        ResponseEntity<Void> noContent() { return ResponseFactory.noContent(); }
-
-        @GetMapping("/page")
-        ResponseEntity<ApiResponse<List<String>>> page() {
-            return ResponseFactory.page("Done.", List.of("a"), 1, 10, 1);
-        }
-
-        @GetMapping("/cursor")
-        ResponseEntity<ApiResponse<List<String>>> cursor() {
-            return ResponseFactory.page("Done.", List.of("a"), 10, "next-1", null, true);
-        }
+    @PostMapping("/body")
+    String body(@Valid @RequestBody Dto dto) {
+      return "ok";
     }
 
-    private final ObjectMapper mapper = new ObjectMapper();
-    private MockMvc mvc;
-
-    @BeforeEach
-    void setUp() {
-        LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
-        validator.afterPropertiesSet();
-        mvc = MockMvcBuilders.standaloneSetup(new TestController(validator))
-                .setControllerAdvice(new GlobalExceptionHandler(new MdcTraceIdProvider(), new DefaultViolationMapper()))
-                .setValidator(validator)
-                .build();
+    @GetMapping("/constraint")
+    String constraint() {
+      throw new ConstraintViolationException(validator.validate(new Dto()));
     }
 
-    @AfterEach
-    void clearMdc() {
-        MDC.clear();
+    @GetMapping("/param")
+    String param(@RequestParam int n) {
+      return "ok";
     }
 
-    private JsonNode body(ResultActions actions) throws Exception {
-        String raw = actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        return mapper.readTree(raw);
+    @GetMapping("/missing")
+    String missing() throws Exception {
+      throw new NoResourceFoundException(HttpMethod.GET, "x");
     }
 
-    @Test
-    void httpException() throws Exception {
-        JsonNode n = body(mvc.perform(get("/http")).andExpect(status().isUnauthorized()));
-        assertThat(n.get("success").asBoolean()).isFalse();
-        assertThat(n.has("message")).isFalse();
-        assertThat(n.get("errors")).hasSize(1);
-        assertThat(n.get("errors").get(0).get("message").asText()).isEqualTo("Invalid username or password.");
-        assertThat(n.get("errors").get(0).has("field")).isFalse();
-        assertThat(n.get("path").asText()).isEqualTo("/http");
+    @GetMapping("/boom")
+    String boom() {
+      throw new IllegalStateException("secret internal detail");
     }
 
-    @Test
-    void batchValidationSorted() throws Exception {
-        JsonNode n = body(mvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content("{}"))
+    @GetMapping("/ok")
+    ResponseEntity<ApiResponse<String>> ok() {
+      return ResponseFactory.ok("Done.", "payload");
+    }
+
+    @GetMapping("/ok-empty")
+    ResponseEntity<ApiResponse<Void>> okEmpty() {
+      return ResponseFactory.ok("Done.");
+    }
+
+    @PostMapping("/created")
+    ResponseEntity<ApiResponse<String>> created() {
+      return ResponseFactory.created(URI.create("/items/1"), "Created.", "item-1");
+    }
+
+    @PostMapping("/accepted")
+    ResponseEntity<ApiResponse<String>> accepted() {
+      return ResponseFactory.accepted("Queued.", "job-1");
+    }
+
+    @DeleteMapping("/no-content")
+    ResponseEntity<Void> noContent() {
+      return ResponseFactory.noContent();
+    }
+
+    @GetMapping("/page")
+    ResponseEntity<ApiResponse<List<String>>> page() {
+      return ResponseFactory.page("Done.", List.of("a"), 1, 10, 1);
+    }
+
+    @GetMapping("/cursor")
+    ResponseEntity<ApiResponse<List<String>>> cursor() {
+      return ResponseFactory.page("Done.", List.of("a"), 10, "next-1", null, true);
+    }
+  }
+
+  private final ObjectMapper mapper = new ObjectMapper();
+  private MockMvc mvc;
+
+  @BeforeEach
+  void setUp() {
+    LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+    validator.afterPropertiesSet();
+    mvc =
+        MockMvcBuilders.standaloneSetup(new TestController(validator))
+            .setControllerAdvice(
+                new GlobalExceptionHandler(new MdcTraceIdProvider(), new DefaultViolationMapper()))
+            .setValidator(validator)
+            .build();
+  }
+
+  @AfterEach
+  void clearMdc() {
+    MDC.clear();
+  }
+
+  private JsonNode body(ResultActions actions) throws Exception {
+    String raw = actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    return mapper.readTree(raw);
+  }
+
+  @Test
+  void httpException() throws Exception {
+    JsonNode n = body(mvc.perform(get("/http")).andExpect(status().isUnauthorized()));
+    assertThat(n.get("success").asBoolean()).isFalse();
+    assertThat(n.has("message")).isFalse();
+    assertThat(n.get("errors")).hasSize(1);
+    assertThat(n.get("errors").get(0).get("message").asText())
+        .isEqualTo("Invalid username or password.");
+    assertThat(n.get("errors").get(0).has("field")).isFalse();
+    assertThat(n.get("path").asText()).isEqualTo("/http");
+  }
+
+  @Test
+  void batchValidationSorted() throws Exception {
+    JsonNode n =
+        body(
+            mvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest()));
-        assertThat(n.get("errors").get(0).get("field").asText()).isEqualTo("email");
-        assertThat(n.get("errors").get(1).get("field").asText()).isEqualTo("password");
-    }
+    assertThat(n.get("errors").get(0).get("field").asText()).isEqualTo("email");
+    assertThat(n.get("errors").get(1).get("field").asText()).isEqualTo("password");
+  }
 
-    @Test
-    void constraintViolation() throws Exception {
-        JsonNode n = body(mvc.perform(get("/constraint")).andExpect(status().isBadRequest()));
-        assertThat(n.get("errors").get(0).get("field").asText()).isEqualTo("email");
-    }
+  @Test
+  void constraintViolation() throws Exception {
+    JsonNode n = body(mvc.perform(get("/constraint")).andExpect(status().isBadRequest()));
+    assertThat(n.get("errors").get(0).get("field").asText()).isEqualTo("email");
+  }
 
-    @Test
-    void requestErrors() throws Exception {
-        JsonNode badJson = body(mvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content("{bad"))
+  @Test
+  void requestErrors() throws Exception {
+    JsonNode badJson =
+        body(
+            mvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content("{bad"))
                 .andExpect(status().isBadRequest()));
-        assertThat(badJson.get("errors").get(0).get("message").asText()).isEqualTo("Malformed request body.");
+    assertThat(badJson.get("errors").get(0).get("message").asText())
+        .isEqualTo("Malformed request body.");
 
-        JsonNode missingParam = body(mvc.perform(get("/param")).andExpect(status().isBadRequest()));
-        assertThat(missingParam.get("errors").get(0).get("field").asText()).isEqualTo("n");
-        assertThat(missingParam.get("errors").get(0).get("message").asText()).isEqualTo("Invalid request parameter.");
+    JsonNode missingParam = body(mvc.perform(get("/param")).andExpect(status().isBadRequest()));
+    assertThat(missingParam.get("errors").get(0).get("field").asText()).isEqualTo("n");
+    assertThat(missingParam.get("errors").get(0).get("message").asText())
+        .isEqualTo("Invalid request parameter.");
 
-        JsonNode mismatch = body(mvc.perform(get("/param").param("n", "abc")).andExpect(status().isBadRequest()));
-        assertThat(mismatch.get("errors").get(0).get("field").asText()).isEqualTo("n");
-        assertThat(mismatch.get("errors").get(0).get("message").asText()).isEqualTo("Invalid request parameter.");
+    JsonNode mismatch =
+        body(mvc.perform(get("/param").param("n", "abc")).andExpect(status().isBadRequest()));
+    assertThat(mismatch.get("errors").get(0).get("field").asText()).isEqualTo("n");
+    assertThat(mismatch.get("errors").get(0).get("message").asText())
+        .isEqualTo("Invalid request parameter.");
 
-        JsonNode notFound = body(mvc.perform(get("/missing")).andExpect(status().isNotFound()));
-        assertThat(notFound.get("errors").get(0).get("message").asText()).isEqualTo("Resource not found.");
+    JsonNode notFound = body(mvc.perform(get("/missing")).andExpect(status().isNotFound()));
+    assertThat(notFound.get("errors").get(0).get("message").asText())
+        .isEqualTo("Resource not found.");
 
-        JsonNode wrongMethod = body(mvc.perform(post("/http")).andExpect(status().isMethodNotAllowed()));
-        assertThat(wrongMethod.get("errors").get(0).get("message").asText()).isEqualTo("Method not allowed.");
+    JsonNode wrongMethod =
+        body(mvc.perform(post("/http")).andExpect(status().isMethodNotAllowed()));
+    assertThat(wrongMethod.get("errors").get(0).get("message").asText())
+        .isEqualTo("Method not allowed.");
+  }
+
+  @Test
+  void unexpectedDoesNotLeak() throws Exception {
+    ResultActions res = mvc.perform(get("/boom")).andExpect(status().isInternalServerError());
+    String raw = res.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    assertThat(raw).doesNotContain("secret internal detail");
+    JsonNode n = mapper.readTree(raw);
+    assertThat(n.get("errors").get(0).get("message").asText()).isEqualTo("Internal server error.");
+  }
+
+  @Test
+  void traceIdFromMdcAndPathWithoutQuery() throws Exception {
+    MDC.put("traceId", "abc123");
+    JsonNode withTrace =
+        body(mvc.perform(get("/http").param("q", "1")).andExpect(status().isUnauthorized()));
+    assertThat(withTrace.get("traceId").asText()).isEqualTo("abc123");
+    assertThat(withTrace.get("path").asText()).isEqualTo("/http");
+
+    MDC.clear();
+    JsonNode withoutTrace = body(mvc.perform(get("/http")).andExpect(status().isUnauthorized()));
+    assertThat(withoutTrace.has("traceId")).isFalse();
+  }
+
+  @EnableWebMvc
+  static class WebConfig {}
+
+  @RestController
+  static class SimpleController {
+    @GetMapping("/http")
+    String http() {
+      throw new HttpException(401, "Unauthorized.");
     }
+  }
 
-    @Test
-    void unexpectedDoesNotLeak() throws Exception {
-        ResultActions res = mvc.perform(get("/boom")).andExpect(status().isInternalServerError());
-        String raw = res.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(raw).doesNotContain("secret internal detail");
-        JsonNode n = mapper.readTree(raw);
-        assertThat(n.get("errors").get(0).get("message").asText()).isEqualTo("Internal server error.");
+  @RestControllerAdvice
+  @Order(0)
+  static class ServiceAdvice {
+    @ExceptionHandler(HttpException.class)
+    ResponseEntity<String> handle(HttpException ex) {
+      return ResponseEntity.status(418).body("custom");
     }
+  }
 
-    @Test
-    void traceIdFromMdcAndPathWithoutQuery() throws Exception {
-        MDC.put("traceId", "abc123");
-        JsonNode withTrace = body(mvc.perform(get("/http").param("q", "1")).andExpect(status().isUnauthorized()));
-        assertThat(withTrace.get("traceId").asText()).isEqualTo("abc123");
-        assertThat(withTrace.get("path").asText()).isEqualTo("/http");
-
-        MDC.clear();
-        JsonNode withoutTrace = body(mvc.perform(get("/http")).andExpect(status().isUnauthorized()));
-        assertThat(withoutTrace.has("traceId")).isFalse();
+  @Test
+  void serviceAdviceTakesPrecedence() throws Exception {
+    assertThat(GlobalExceptionHandler.class.getAnnotation(Order.class).value())
+        .isEqualTo(Ordered.LOWEST_PRECEDENCE);
+    try (AnnotationConfigWebApplicationContext ctx = new AnnotationConfigWebApplicationContext()) {
+      ctx.setServletContext(new org.springframework.mock.web.MockServletContext());
+      ctx.register(
+          WebConfig.class,
+          SimpleController.class,
+          VeloraWebMvcAutoConfiguration.class,
+          ServiceAdvice.class);
+      ctx.refresh();
+      MockMvc custom = MockMvcBuilders.webAppContextSetup(ctx).build();
+      custom.perform(get("/http")).andExpect(status().isIAmATeapot());
     }
+  }
 
-    @EnableWebMvc
-    static class WebConfig {
-    }
+  @Test
+  void responseFactoryFillsPathAndTrace() throws Exception {
+    MDC.put("traceId", "t1");
+    JsonNode ok = body(mvc.perform(get("/ok")).andExpect(status().isOk()));
+    assertThat(ok.get("success").asBoolean()).isTrue();
+    assertThat(ok.get("message").asText()).isEqualTo("Done.");
+    assertThat(ok.get("data").asText()).isEqualTo("payload");
+    assertThat(ok.get("path").asText()).isEqualTo("/ok");
+    assertThat(ok.get("traceId").asText()).isEqualTo("t1");
 
-    @RestController
-    static class SimpleController {
-        @GetMapping("/http")
-        String http() { throw new HttpException(401, "Unauthorized."); }
-    }
+    JsonNode page = body(mvc.perform(get("/page")).andExpect(status().isOk()));
+    assertThat(page.get("data").get(0).asText()).isEqualTo("a");
+    assertThat(page.get("pagination").get("type").asText()).isEqualTo("OFFSET");
+    assertThat(page.get("path").asText()).isEqualTo("/page");
 
-    @RestControllerAdvice
-    @Order(0)
-    static class ServiceAdvice {
-        @ExceptionHandler(HttpException.class)
-        ResponseEntity<String> handle(HttpException ex) {
-            return ResponseEntity.status(418).body("custom");
-        }
-    }
+    JsonNode cursor = body(mvc.perform(get("/cursor")).andExpect(status().isOk()));
+    assertThat(cursor.get("pagination").get("type").asText()).isEqualTo("CURSOR");
+    assertThat(cursor.get("pagination").get("nextCursor").asText()).isEqualTo("next-1");
 
-    @Test
-    void serviceAdviceTakesPrecedence() throws Exception {
-        assertThat(GlobalExceptionHandler.class.getAnnotation(Order.class).value())
-                .isEqualTo(Ordered.LOWEST_PRECEDENCE);
-        try (AnnotationConfigWebApplicationContext ctx = new AnnotationConfigWebApplicationContext()) {
-            ctx.setServletContext(new org.springframework.mock.web.MockServletContext());
-            ctx.register(WebConfig.class, SimpleController.class, VeloraWebMvcAutoConfiguration.class,
-                    ServiceAdvice.class);
-            ctx.refresh();
-            MockMvc custom = MockMvcBuilders.webAppContextSetup(ctx).build();
-            custom.perform(get("/http")).andExpect(status().isIAmATeapot());
-        }
-    }
+    JsonNode okEmpty = body(mvc.perform(get("/ok-empty")).andExpect(status().isOk()));
+    assertThat(okEmpty.has("data")).isFalse();
 
-    @Test
-    void responseFactoryFillsPathAndTrace() throws Exception {
-        MDC.put("traceId", "t1");
-        JsonNode ok = body(mvc.perform(get("/ok")).andExpect(status().isOk()));
-        assertThat(ok.get("success").asBoolean()).isTrue();
-        assertThat(ok.get("message").asText()).isEqualTo("Done.");
-        assertThat(ok.get("data").asText()).isEqualTo("payload");
-        assertThat(ok.get("path").asText()).isEqualTo("/ok");
-        assertThat(ok.get("traceId").asText()).isEqualTo("t1");
+    ResultActions createdRes = mvc.perform(post("/created")).andExpect(status().isCreated());
+    assertThat(createdRes.andReturn().getResponse().getHeader("Location")).isEqualTo("/items/1");
+    JsonNode created = body(createdRes);
+    assertThat(created.get("data").asText()).isEqualTo("item-1");
+    assertThat(created.get("path").asText()).isEqualTo("/created");
 
-        JsonNode page = body(mvc.perform(get("/page")).andExpect(status().isOk()));
-        assertThat(page.get("data").get(0).asText()).isEqualTo("a");
-        assertThat(page.get("pagination").get("type").asText()).isEqualTo("OFFSET");
-        assertThat(page.get("path").asText()).isEqualTo("/page");
+    JsonNode accepted = body(mvc.perform(post("/accepted")).andExpect(status().isAccepted()));
+    assertThat(accepted.get("data").asText()).isEqualTo("job-1");
 
-        JsonNode cursor = body(mvc.perform(get("/cursor")).andExpect(status().isOk()));
-        assertThat(cursor.get("pagination").get("type").asText()).isEqualTo("CURSOR");
-        assertThat(cursor.get("pagination").get("nextCursor").asText()).isEqualTo("next-1");
+    String emptyBody =
+        mvc.perform(delete("/no-content"))
+            .andExpect(status().isNoContent())
+            .andReturn()
+            .getResponse()
+            .getContentAsString(StandardCharsets.UTF_8);
+    assertThat(emptyBody).isEmpty();
 
-        JsonNode okEmpty = body(mvc.perform(get("/ok-empty")).andExpect(status().isOk()));
-        assertThat(okEmpty.has("data")).isFalse();
-
-        ResultActions createdRes = mvc.perform(post("/created")).andExpect(status().isCreated());
-        assertThat(createdRes.andReturn().getResponse().getHeader("Location")).isEqualTo("/items/1");
-        JsonNode created = body(createdRes);
-        assertThat(created.get("data").asText()).isEqualTo("item-1");
-        assertThat(created.get("path").asText()).isEqualTo("/created");
-
-        JsonNode accepted = body(mvc.perform(post("/accepted")).andExpect(status().isAccepted()));
-        assertThat(accepted.get("data").asText()).isEqualTo("job-1");
-
-        String emptyBody = mvc.perform(delete("/no-content"))
-                .andExpect(status().isNoContent())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(emptyBody).isEmpty();
-
-        assertThat(ResponseFactory.status(HttpStatus.PARTIAL_CONTENT, "Partial.", "x").getStatusCode())
-                .isEqualTo(HttpStatus.PARTIAL_CONTENT);
-        assertThatThrownBy(() -> ResponseFactory.status(HttpStatus.BAD_REQUEST, "Bad."))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
+    assertThat(ResponseFactory.status(HttpStatus.PARTIAL_CONTENT, "Partial.", "x").getStatusCode())
+        .isEqualTo(HttpStatus.PARTIAL_CONTENT);
+    assertThatThrownBy(() -> ResponseFactory.status(HttpStatus.BAD_REQUEST, "Bad."))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

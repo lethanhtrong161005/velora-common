@@ -1,0 +1,41 @@
+name: AI Code Review
+
+# Advisory AI review for Pull Requests targeting main.
+# Uses pull_request (never pull_request_target) and skips fork PRs so secrets are never exposed
+# to untrusted code. Never approves or merges Pull Requests.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    name: AI PR Code Review (advisory)
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run AI code review on PR diff
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.AI_REVIEW_MODEL || 'gpt-4o-mini' }}
+          OPENAI_BASE_URL: ${{ vars.AI_REVIEW_BASE_URL || 'https://api.openai.com/v1' }}
+          # Only CRITICAL findings fail this check; LOW/INFO/MEDIUM/HIGH never block merging.
+          AI_REVIEW_FAIL_ON: "CRITICAL"
+        run: python .github/scripts/ai_review.py

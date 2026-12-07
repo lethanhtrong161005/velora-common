@@ -15,31 +15,31 @@ import lombok.ToString;
 @ToString
 public final class ErrorDetail {
 
-    private final String field;
-    private final String message;
+  private final String field;
+  private final String message;
 
-    /**
-     * Creates an error detail.
-     *
-     * @param field   the input field the error relates to; {@code null} when it is not tied to a field
-     * @param message the plain-text error message; must not be {@code null} or blank
-     * @throws IllegalArgumentException if {@code message} is {@code null} or blank
-     */
-    public ErrorDetail(String field, String message) {
-        if (StringUtils.isBlank(message)) {
-            throw new IllegalArgumentException("message must not be null or blank");
-        }
-        this.field = field;
-        this.message = message;
+  /**
+   * Creates an error detail.
+   *
+   * @param field the input field the error relates to; {@code null} when it is not tied to a field
+   * @param message the plain-text error message; must not be {@code null} or blank
+   * @throws IllegalArgumentException if {@code message} is {@code null} or blank
+   */
+  public ErrorDetail(String field, String message) {
+    if (StringUtils.isBlank(message)) {
+      throw new IllegalArgumentException("message must not be null or blank");
     }
+    this.field = field;
+    this.message = message;
+  }
 
-    /**
-     * Creates an error detail that is not tied to a field.
-     *
-     * @param message the plain-text error message; must not be {@code null} or blank
-     * @throws IllegalArgumentException if {@code message} is {@code null} or blank
-     */
-    public ErrorDetail(String message) {
-        this(null, message);
-    }
+  /**
+   * Creates an error detail that is not tied to a field.
+   *
+   * @param message the plain-text error message; must not be {@code null} or blank
+   * @throws IllegalArgumentException if {@code message} is {@code null} or blank
+   */
+  public ErrorDetail(String message) {
+    this(null, message);
+  }
 }
