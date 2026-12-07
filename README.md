@@ -49,10 +49,27 @@ Java 17, Maven 3.9+, Jakarta namespaces (Spring Boot 3.x). Jackson and Jakarta V
 Use the included Maven Wrapper (`.\mvnw.cmd` on Windows PowerShell, `./mvnw` on Git Bash / Linux / macOS) or a local Maven installation:
 
 ```
-.\mvnw.cmd clean verify
+.\mvnw.cmd spotless:apply    # format Java sources (Google Java Format)
+.\mvnw.cmd spotless:check    # check formatting without modifying files
+.\mvnw.cmd clean verify      # enforcer, compile, tests, Javadoc, spotless:check
 .\mvnw.cmd clean install     # local install
 .\mvnw.cmd javadoc:javadoc
 ```
+
+## Quality Gates and AI Code Review
+
+Pull Requests targeting `main` run two independent layers (never publishing and never auto-merging):
+
+1. **Deterministic CI gates** (`.github/workflows/ci.yml`):
+   - Branch naming and Maven release version consistency (`.github/scripts/validate_branch.py`).
+   - Google Java Format check (`./mvnw spotless:check`).
+   - Compilation (`-Xlint:all,-processing`, warnings as errors), unit tests (Surefire), strict Javadoc (`doclint=all`, warnings as errors), and Maven Enforcer dependency rules (`./mvnw clean verify`).
+   - Hardcoded secret scan (`.github/scripts/scan_secrets.py`) and `actions/dependency-review-action`.
+2. **Advisory AI Code Review** (`.github/workflows/ai-review.yml`):
+   - Reviews changed PR files using `.github/scripts/ai_review.py` and an OpenAI-compatible API (`OPENAI_API_KEY` secret; skips cleanly on forks or when unset).
+   - Posts one updated summary comment with `CRITICAL`/`HIGH`/`MEDIUM`/`LOW`/`INFO` severities. Only `CRITICAL` fails the check; never approves or merges PRs.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for coding conventions, troubleshooting CI failures, and manual GitHub Branch Protection setup for `main`, and [AGENTS.md](AGENTS.md) for AI agent rules.
 
 ## GitHub Packages
 
@@ -110,7 +127,86 @@ Consumers also need a `<repository>` with id `github` and url `https://maven.pkg
 
 ## Versioning and release
 
-Semantic Versioning, one version for all modules, starting at `1.0.0`. The current release version is `1.0.1`. The JSON contract is public API: removing/renaming a field or changing discriminator values is MAJOR; adding an optional field is MINOR. Release: increment the version (`mvn versions:set`), run `mvn clean verify`, tag `vX.Y.Z`, then run `mvn clean deploy`. GitHub Packages does not allow redeploying an already-published version; if deploy returns HTTP 409, increment the version and deploy again. No `LATEST`, `RELEASE` or ranges.
+Semantic Versioning, one version for all modules, starting at `1.0.0`. The current release version is `1.0.2`. The JSON contract is public API: removing/renaming a field or changing discriminator values is MAJOR; adding an optional field is MINOR. See [Release Versioning Policy](#release-versioning-policy) and [Branch Naming Convention](#branch-naming-convention). No `LATEST`, `RELEASE` or ranges.
+
+## Release Versioning Policy
+
+| Change | Increment | Example |
+| --- | --- | --- |
+| Bug fixes | PATCH | `1.0.2 -> 1.0.3` |
+| Backward-compatible features | MINOR | `1.0.3 -> 1.1.0` |
+| Breaking API / JSON contract / dependency changes | MAJOR | `1.1.0 -> 2.0.0` |
+
+- Versions are never incremented automatically and never inferred from dates or commit counts. The bump is an explicit change in the Pull Request (`mvn versions:set -DnewVersion=1.0.3`), covering the root POM, `velora-common-bom` and every module parent reference.
+- A published version is immutable. GitHub Packages rejects redeploying it (HTTP 409); bump the version instead.
+- Documentation-only branches (`docs/...`) do not necessarily require a package release.
+
+## Branch Naming Convention
+
+Format: `<type>/v<version>/<description>`
+
+- `type`: lowercase, one of the allowed types below.
+- `version`: Semantic Versioning `MAJOR.MINOR.PATCH` of the **intended release**, prefixed with `v`.
+- `description`: lowercase kebab-case (`a-z`, `0-9`, single `-`); no spaces, underscores or uppercase.
+
+| Type | Purpose | Version rule |
+| --- | --- | --- |
+| `feature` | New backward-compatible functionality | MINOR |
+| `fix` | Bug fixes, backward-compatible corrections | PATCH |
+| `hotfix` | Urgent production bug fixes | PATCH |
+| `breaking` | Breaking API or compatibility changes | MAJOR |
+| `refactor` | Internal refactoring, no breaking changes | PATCH or MINOR (release scope) |
+| `chore` | Build, config, dependency, maintenance | PATCH or MINOR (release scope) |
+| `docs` | Documentation only | No release required unless intended |
+
+Valid:
+
+```text
+feature/v1.1.0/add-pagination-support
+fix/v1.0.3/api-response-null-handling
+hotfix/v1.0.5/critical-serialization-fix
+breaking/v2.0.0/replace-error-response-contract
+refactor/v1.1.0/simplify-exception-handling
+chore/v1.0.3/update-maven-plugins
+docs/v1.0.2/update-library-documentation
+```
+
+Invalid:
+
+```text
+fix/api-response                    (missing version)
+feature/add-pagination              (missing version)
+Fix/v1.1.0/add-pagination           (uppercase type)
+feature/1.1.0/add-pagination        (version without 'v')
+fix/v1.0.3                          (missing description)
+feature/v1.1.0/Add_Pagination       (not kebab-case)
+feature/v1.1/add-pagination         (not MAJOR.MINOR.PATCH)
+```
+
+### Branch version vs Maven version
+
+The branch version is the intended release version; it is **not** written into the POMs automatically. The Pull Request must set the Maven version explicitly (root POM, BOM and all module parents) to the same value. Example: `fix/v1.0.3/api-response-null-handling` requires every POM at `1.0.3`. `docs/*` branches are exempt from this match.
+
+### Pull Request validation
+
+For Pull Requests targeting `main`, `.github/workflows/ci.yml` runs `.github/scripts/validate_branch.py`, which checks the type, SemVer, kebab-case description, that all POM versions are consistent, and that the branch version equals the Maven release version. Failures print the expected format, the actual branch and the reason. Then `mvn clean verify` runs. To check locally:
+
+```powershell
+python .github/scripts/validate_branch.py branch --branch fix/v1.0.3/api-response-null-handling
+python .github/scripts/test_validate_branch.py
+```
+
+### Publishing rules
+
+```text
+branch -> Pull Request -> Branch Name Validation -> Build + Test -> Code Review
+       -> Merge main -> Verify release version -> Publish GitHub Packages
+```
+
+- Development branches and Pull Request events never publish.
+- Only a push to `main` triggers `.github/workflows/publish.yml`, which re-verifies POM version consistency, refuses to publish when tag `v<version>` already exists, runs `./mvnw clean deploy` with the workflow `GITHUB_TOKEN`, then tags `v<version>`.
+- Do not merge a branch whose version conflicts with the approved release version.
+- If `1.0.2` is already published without a `v1.0.2` tag, create that tag on the published commit first, or bump the version, before the first publish run on `main`.
 
 ## HttpException
 

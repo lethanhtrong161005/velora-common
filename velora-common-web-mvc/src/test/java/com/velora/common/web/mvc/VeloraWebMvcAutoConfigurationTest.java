@@ -12,38 +12,44 @@ import org.springframework.context.annotation.Configuration;
 
 class VeloraWebMvcAutoConfigurationTest {
 
-    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(VeloraWebMvcAutoConfiguration.class));
+  private final WebApplicationContextRunner runner =
+      new WebApplicationContextRunner()
+          .withConfiguration(AutoConfigurations.of(VeloraWebMvcAutoConfiguration.class));
 
-    @Test
-    void registersDefaults() {
-        runner.run(ctx -> {
-            assertThat(ctx).hasSingleBean(GlobalExceptionHandler.class);
-            assertThat(ctx).doesNotHaveBean(ResponseFactory.class);
-            assertThat(ctx.getBean(TraceIdProvider.class)).isInstanceOf(MdcTraceIdProvider.class);
-            assertThat(ctx.getBean(ViolationMapper.class)).isInstanceOf(DefaultViolationMapper.class);
+  @Test
+  void registersDefaults() {
+    runner.run(
+        ctx -> {
+          assertThat(ctx).hasSingleBean(GlobalExceptionHandler.class);
+          assertThat(ctx).doesNotHaveBean(ResponseFactory.class);
+          assertThat(ctx.getBean(TraceIdProvider.class)).isInstanceOf(MdcTraceIdProvider.class);
+          assertThat(ctx.getBean(ViolationMapper.class)).isInstanceOf(DefaultViolationMapper.class);
         });
-    }
+  }
 
-    @Test
-    void switchedOffByProperty() {
-        runner.withPropertyValues("velora.web.exception-handler.enabled=false")
-                .run(ctx -> assertThat(ctx).doesNotHaveBean(GlobalExceptionHandler.class));
-    }
+  @Test
+  void switchedOffByProperty() {
+    runner
+        .withPropertyValues("velora.web.exception-handler.enabled=false")
+        .run(ctx -> assertThat(ctx).doesNotHaveBean(GlobalExceptionHandler.class));
+  }
 
-    @Configuration
-    static class Custom {
-        @Bean
-        TraceIdProvider traceIdProvider() {
-            return () -> "fixed";
-        }
+  @Configuration
+  static class Custom {
+    @Bean
+    TraceIdProvider traceIdProvider() {
+      return () -> "fixed";
     }
+  }
 
-    @Test
-    void backsOffForUserBean() {
-        runner.withUserConfiguration(Custom.class).run(ctx -> {
-            assertThat(ctx).hasSingleBean(TraceIdProvider.class);
-            assertThat(ctx.getBean(TraceIdProvider.class).getTraceId()).isEqualTo("fixed");
-        });
-    }
+  @Test
+  void backsOffForUserBean() {
+    runner
+        .withUserConfiguration(Custom.class)
+        .run(
+            ctx -> {
+              assertThat(ctx).hasSingleBean(TraceIdProvider.class);
+              assertThat(ctx.getBean(TraceIdProvider.class).getTraceId()).isEqualTo("fixed");
+            });
+  }
 }

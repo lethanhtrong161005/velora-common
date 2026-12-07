@@ -16,29 +16,30 @@ import lombok.ToString;
 @JsonPropertyOrder({"type", "limit", "nextCursor", "previousCursor", "hasNext"})
 public final class CursorPagination extends Pagination {
 
-    @JsonProperty("nextCursor")
-    private final String nextCursor;
+  @JsonProperty("nextCursor")
+  private final String nextCursor;
 
-    @JsonProperty("previousCursor")
-    private final String previousCursor;
+  @JsonProperty("previousCursor")
+  private final String previousCursor;
 
-    private CursorPagination(int limit, String nextCursor, String previousCursor, boolean hasNext) {
-        super(PaginationType.CURSOR, limit, hasNext);
-        this.nextCursor = nextCursor;
-        this.previousCursor = previousCursor;
-    }
+  private CursorPagination(int limit, String nextCursor, String previousCursor, boolean hasNext) {
+    super(PaginationType.CURSOR, limit, hasNext);
+    this.nextCursor = nextCursor;
+    this.previousCursor = previousCursor;
+  }
 
-    /**
-     * Builds cursor pagination.
-     *
-     * @param limit          the page size; must be positive
-     * @param nextCursor     the opaque cursor of the next page; may be {@code null}
-     * @param previousCursor the opaque cursor of the previous page; may be {@code null}
-     * @param hasNext        whether more items follow
-     * @return the pagination metadata
-     * @throws IllegalArgumentException if {@code limit} is not positive
-     */
-    public static CursorPagination of(int limit, String nextCursor, String previousCursor, boolean hasNext) {
-        return new CursorPagination(limit, nextCursor, previousCursor, hasNext);
-    }
+  /**
+   * Builds cursor pagination.
+   *
+   * @param limit the page size; must be positive
+   * @param nextCursor the opaque cursor of the next page; may be {@code null}
+   * @param previousCursor the opaque cursor of the previous page; may be {@code null}
+   * @param hasNext whether more items follow
+   * @return the pagination metadata
+   * @throws IllegalArgumentException if {@code limit} is not positive
+   */
+  public static CursorPagination of(
+      int limit, String nextCursor, String previousCursor, boolean hasNext) {
+    return new CursorPagination(limit, nextCursor, previousCursor, hasNext);
+  }
 }
